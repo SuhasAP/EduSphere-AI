@@ -1,0 +1,40 @@
+name: edusphere_ai_mobile
+description: EduSphere AI - Smart Student Information Management & Academic Analytics Mobile Client
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # Router & State Management
+  go_router: ^12.1.0
+  flutter_riverpod: ^2.4.9
+  riverpod_annotation: ^2.3.3
+
+  # Firebase Core
+  firebase_core: ^2.24.2
+  firebase_auth: ^4.15.3
+  cloud_firestore: ^4.13.3
+  firebase_storage: ^11.5.3
+  firebase_messaging: ^14.7.10
+
+  # UI and Visuals
+  google_fonts: ^6.1.0
+  fl_chart: ^0.66.0
+  shared_preferences: ^2.2.2
+  lucide_icons: ^0.301.0
+
+  # Scanner
+  mobile_scanner: ^3.5.6
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^3.0.0
+  build_runner: ^2.4.8
+
+flutter:
+  uses-material-design: true

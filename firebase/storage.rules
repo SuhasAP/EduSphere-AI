@@ -1,0 +1,42 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isSuperAdmin() {
+      return isAuthenticated() && 
+        firestore.get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'Super Admin';
+    }
+
+    // Profile photos
+    match /users/{userId}/profile.jpg {
+      allow read: if isAuthenticated();
+      allow write: if isAuthenticated() && (request.auth.uid == userId || isSuperAdmin());
+    }
+
+    // Resumes (PDFs only, max 5MB)
+    match /students/{studentId}/resumes/{fileName} {
+      allow read: if isAuthenticated();
+      allow write: if isAuthenticated() && (
+        request.auth.uid == studentId || 
+        isSuperAdmin()
+      ) && request.resource.contentType == 'application/pdf'
+        && request.resource.size < 5 * 1024 * 1024;
+    }
+
+    // Student certificates / marks cards (Images & PDFs, max 10MB)
+    match /students/{studentId}/certificates/{fileName} {
+      allow read: if isAuthenticated() && (
+        request.auth.uid == studentId || 
+        firestore.get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['Super Admin', 'Department Admin', 'Faculty', 'Parent']
+      );
+      allow write: if isAuthenticated() && (
+        request.auth.uid == studentId || 
+        isSuperAdmin()
+      ) && request.resource.size < 10 * 1024 * 1024;
+    }
+  }
+}

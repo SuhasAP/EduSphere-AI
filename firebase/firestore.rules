@@ -1,0 +1,124 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isSuperAdmin() {
+      return isAuthenticated() && getUserData().role == 'Super Admin';
+    }
+
+    function isDeptAdmin(dept) {
+      return isAuthenticated() && (
+        getUserData().role == 'Super Admin' || 
+        (getUserData().role == 'Department Admin' && getUserData().department == dept)
+      );
+    }
+
+    function isFaculty() {
+      return isAuthenticated() && (
+        getUserData().role == 'Faculty' || 
+        getUserData().role == 'Department Admin' || 
+        getUserData().role == 'Super Admin'
+      );
+    }
+
+    function isOwnStudent(studentId) {
+      return isAuthenticated() && (
+        request.auth.uid == studentId ||
+        getUserData().role == 'Super Admin' ||
+        (getUserData().role == 'Department Admin' && getUserData().department == resource.data.department)
+      );
+    }
+
+    function isLinkedParent(studentId) {
+      return isAuthenticated() && (
+        getUserData().role == 'Parent' && getUserData().studentId == studentId
+      );
+    }
+
+    // Users Collection
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow write: if isSuperAdmin() || (isAuthenticated() && request.auth.uid == userId);
+    }
+
+    // Students Collection
+    match /students/{studentId} {
+      allow read: if isAuthenticated() && (
+        request.auth.uid == studentId || 
+        isLinkedParent(studentId) || 
+        isFaculty()
+      );
+      allow write: if isSuperAdmin() || (isAuthenticated() && getUserData().role == 'Department Admin');
+    }
+
+    // Attendance Collection
+    match /attendance/{attendanceId} {
+      allow read: if isAuthenticated() && (
+        resource.data.studentId == request.auth.uid ||
+        isLinkedParent(resource.data.studentId) ||
+        isFaculty()
+      );
+      allow create, update: if isFaculty();
+      allow delete: if isSuperAdmin() || (isAuthenticated() && getUserData().role == 'Department Admin');
+    }
+
+    // Academics Collection
+    match /academics/{academicId} {
+      allow read: if isAuthenticated() && (
+        resource.data.studentId == request.auth.uid ||
+        isLinkedParent(resource.data.studentId) ||
+        isFaculty()
+      );
+      allow create, update: if isFaculty();
+      allow delete: if isSuperAdmin() || (isAuthenticated() && getUserData().role == 'Department Admin');
+    }
+
+    // Fees Collection
+    match /fees/{feeId} {
+      allow read: if isAuthenticated() && (
+        resource.data.studentId == request.auth.uid ||
+        isLinkedParent(resource.data.studentId) ||
+        isSuperAdmin() ||
+        getUserData().role == 'Department Admin'
+      );
+      allow write: if isSuperAdmin() || (isAuthenticated() && getUserData().role == 'Department Admin');
+    }
+
+    // Placements Collection
+    match /placements/{placementId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isAuthenticated() && (
+        request.auth.uid == resource.data.studentId || 
+        isSuperAdmin() || 
+        getUserData().role == 'Department Admin'
+      );
+      allow delete: if isSuperAdmin();
+    }
+
+    // Activity Logs Collection
+    match /activity_logs/{logId} {
+      allow read: if isSuperAdmin() || (isAuthenticated() && getUserData().role == 'Department Admin');
+      allow create: if isAuthenticated();
+      allow update, delete: if false; // Audit logs are immutable
+    }
+
+    // Notifications Collection
+    match /notifications/{notifId} {
+      allow read: if isAuthenticated() && (
+        resource.data.targetUid == request.auth.uid ||
+        resource.data.targetRole == getUserData().role ||
+        resource.data.targetRole == 'All'
+      );
+      allow write: if isFaculty();
+    }
+  }
+}
